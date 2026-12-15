@@ -11,7 +11,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/EvenHosts "$app/Contents/MacOS/EvenHosts"
 cp Info.plist "$app/Contents/Info.plist"
-codesign --force --sign - "$app" >/dev/null
+codesign --force --sign - "$app" >/dev/null 2>&1
 
 echo "Installed $app"
 if [[ "${1:-}" == "--open" ]]; then
