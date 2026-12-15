@@ -11,26 +11,45 @@ struct ClaudeProfile: Identifiable, Hashable {
 enum ProfileCatalog {
     private static let shellFiles = [".zshrc", ".zprofile", ".zshenv", ".bashrc", ".bash_profile", ".aliases"]
     private static let aliasPattern = try! NSRegularExpression(
-        pattern: #"^\s*alias\s+([A-Za-z0-9_.-]+)=['"]?CLAUDE_CONFIG_DIR=['"]?([^\s'"]+)['"]?\s+claude\b"#,
+        pattern: #"^\s*alias\s+([A-Za-z0-9_.-]+)=(['"])(.*)\2\s*$"#,
         options: [.anchorsMatchLines]
     )
+    private static let claudeWord = try! NSRegularExpression(pattern: #"\bclaude\b"#)
+    private static let configDirectory = try! NSRegularExpression(pattern: #"CLAUDE_CONFIG_DIR=([^\s'"]+)"#)
 
-    /// The default profile, then every `alias x="CLAUDE_CONFIG_DIR=... claude"` in your shell
-    /// files, then any other `~/.claude-*` directory that looks like a Claude Code config.
+    /// Aliases that run `claude` with a config directory, grouped by directory. Matches the same
+    /// forms as the remote helper: `CLAUDE_CONFIG_DIR=~/.x claude`, `… command claude`,
+    /// `env CLAUDE_CONFIG_DIR=~/.x claude`, and `env -u CLAUDE_CONFIG_DIR claude` (the default).
+    /// Then any other `~/.claude-*` directory that looks like a Claude Code config.
     static func load() -> [ClaudeProfile] {
-        var profiles = [ClaudeProfile(label: "claude (default)", configDirectory: nil)]
-        var seen = Set<String>()
+        var namesByDirectory: [String: [String]] = ["": []]
+        var order = [""]
 
         for file in shellFiles {
             guard let text = try? String(contentsOfFile: Paths.home + "/" + file, encoding: .utf8) else { continue }
-            let range = NSRange(text.startIndex..., in: text)
-            for match in aliasPattern.matches(in: text, range: range) {
+            for match in aliasPattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
                 guard let nameRange = Range(match.range(at: 1), in: text),
-                      let directoryRange = Range(match.range(at: 2), in: text) else { continue }
-                let directory = Paths.expandTilde(String(text[directoryRange]))
-                guard !seen.contains(directory) else { continue }
-                seen.insert(directory)
-                profiles.append(ClaudeProfile(label: String(text[nameRange]), configDirectory: directory))
+                      let bodyRange = Range(match.range(at: 3), in: text) else { continue }
+                let name = String(text[nameRange])
+                let body = String(text[bodyRange])
+                let bodyNSRange = NSRange(body.startIndex..., in: body)
+                guard claudeWord.firstMatch(in: body, range: bodyNSRange) != nil else { continue }
+                let key: String
+                if let directoryMatch = configDirectory.firstMatch(in: body, range: bodyNSRange),
+                   let directoryRange = Range(directoryMatch.range(at: 1), in: body) {
+                    key = Paths.expandTilde(String(body[directoryRange]))
+                } else if body.contains("-u CLAUDE_CONFIG_DIR") {
+                    key = ""
+                } else {
+                    continue
+                }
+                if namesByDirectory[key] == nil {
+                    namesByDirectory[key] = []
+                    order.append(key)
+                }
+                if !(namesByDirectory[key]?.contains(name) ?? false) {
+                    namesByDirectory[key]?.append(name)
+                }
             }
         }
 
@@ -40,10 +59,17 @@ enum ProfileCatalog {
             let looksLikeConfig = ["settings.json", "projects"].contains {
                 FileManager.default.fileExists(atPath: directory + "/" + $0)
             }
-            guard looksLikeConfig, !seen.contains(directory) else { continue }
-            seen.insert(directory)
-            profiles.append(ClaudeProfile(label: Paths.abbreviate(directory), configDirectory: directory))
+            guard looksLikeConfig, namesByDirectory[directory] == nil else { continue }
+            namesByDirectory[directory] = []
+            order.append(directory)
         }
-        return profiles
+
+        return order.map { key in
+            let names = (namesByDirectory[key] ?? []).joined(separator: ", ")
+            if key.isEmpty {
+                return ClaudeProfile(label: names.isEmpty ? "claude (default)" : "\(names) (default)", configDirectory: nil)
+            }
+            return ClaudeProfile(label: names.isEmpty ? Paths.abbreviate(key) : names, configDirectory: key)
+        }
     }
 }

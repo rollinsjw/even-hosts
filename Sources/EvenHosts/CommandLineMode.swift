@@ -66,6 +66,11 @@ enum CommandLineMode {
             LaunchAgent.remove(LaunchAgent.label(for: stem))
             print("removed login service for \(stem)")
             return 0
+        case "--profiles":
+            for profile in ProfileCatalog.load() {
+                print("\(profile.label)\t\(profile.configDirectory.map(Paths.abbreviate) ?? "~/.claude")")
+            }
+            return 0
         case "--remote-list":
             guard let alias = arguments.first else { return 2 }
             switch RemoteAgent.call(alias, "probe", timeout: 60) {
