@@ -271,13 +271,12 @@ class Systemd:
             "exit": props.get("ExecMainStatus", ""),
         }
 
-    def profile(self, stem):
+    def environment(self, stem):
         try:
             text = open(self.path(stem)).read()
         except OSError:
-            return None
-        match = re.search(r'^Environment="CLAUDE_CONFIG_DIR=(.*)"$', text, re.M)
-        return match.group(1) if match else None
+            return {}
+        return dict(re.findall(r'^Environment="([A-Za-z_][A-Za-z0-9_]*)=(.*)"$', text, re.M))
 
     def log_command(self, stem):
         return "journalctl --user -u %s -f -n 100" % self.unit(stem)
@@ -294,7 +293,8 @@ class Systemd:
             "[Service]",
             "ExecStart=" + " ".join(quote(argument) for argument in arguments),
         ]
-        lines += ['Environment="%s=%s"' % item for item in environment.items()]
+        lines += ['Environment="%s=%s"' % (key, value.replace("\\", "\\\\").replace('"', '\\"'))
+                  for key, value in environment.items()]
         lines += ["Restart=always", "RestartSec=10", "", "[Install]", "WantedBy=default.target", ""]
         os.makedirs(UNIT_DIR, exist_ok=True)
         was_active = self.status(stem).get("active") == "active"
@@ -366,12 +366,12 @@ class Launchd:
             "exit": last.group(1).strip() if last else "",
         }
 
-    def profile(self, stem):
+    def environment(self, stem):
         try:
             with open(self.path(stem), "rb") as handle:
-                return plistlib.load(handle).get("EnvironmentVariables", {}).get("CLAUDE_CONFIG_DIR")
+                return plistlib.load(handle).get("EnvironmentVariables", {})
         except (OSError, ValueError):
-            return None
+            return {}
 
     def log_command(self, stem):
         return "tail -n 100 -f %s" % os.path.join(LAUNCHD_LOGS, stem + ".log")
@@ -454,11 +454,13 @@ def hosts():
         if not isinstance(settings, dict) or "version" not in settings:
             continue
         stem = entry[: -len(".json")]
+        environment = SERVICE.environment(stem)
         result.append({
             "stem": stem,
             "path": path,
             "settings": settings,
-            "profile_dir": SERVICE.profile(stem),
+            "profile_dir": environment.get("CLAUDE_CONFIG_DIR"),
+            "session_filter": "EVEN_HOSTS_SESSION_FOLDER" in environment,
             "status": SERVICE.status(stem),
             "log_command": SERVICE.log_command(stem),
         })
@@ -500,6 +502,14 @@ def save(payload):
     environment = {"PATH": search_path(found), "NO_COLOR": "1"}
     if payload.get("profile_dir"):
         environment["CLAUDE_CONFIG_DIR"] = payload["profile_dir"]
+    session_filter = payload.get("session_filter")
+    if session_filter:
+        folder = os.path.join(ET_DIR, "even-hosts")
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        for name, contents in session_filter["files"].items():
+            write_file(os.path.join(folder, os.path.basename(name)), contents, 0o644)
+        environment["NODE_OPTIONS"] = session_filter["node_options"]
+        environment["EVEN_HOSTS_SESSION_FOLDER"] = settings["cwd"]
     arguments = [found["node"], found["main_js"], "--config", config_path(stem), "start"]
     SERVICE.install(stem, settings.get("name", stem), arguments, environment)
     return start(stem)

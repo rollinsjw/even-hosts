@@ -92,6 +92,7 @@ enum RemoteAgent {
                 configPath: path,
                 settings: settings,
                 profileDirectory: entry["profile_dir"] as? String,
+                sessionFilter: (entry["session_filter"] as? Bool) ?? false,
                 status: status(from: entry["status"] as? [String: Any] ?? [:])
             )
         }

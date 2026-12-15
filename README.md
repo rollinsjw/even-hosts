@@ -64,6 +64,12 @@ alias claude-personal="CLAUDE_CONFIG_DIR=~/.claude-personal claude"
 
 the app finds them and lists them by alias name in **Claude account**. Make one host per account, like `work` on the default `~/.claude` and `personal` on `claude-personal`. Each one shows up in the Even App as its own host, with its own sessions and history.
 
+## Which sessions a host lists
+
+Even Terminal lists every session for the host's Claude account, from every folder, including ones you started in a normal terminal. New hosts turn on **Only list this folder's sessions**, so the glasses show only that project's sessions (and its git worktrees). Turn it off on a host if you want the full list back.
+
+This is done with a small file Even Hosts loads into Even Terminal at startup (in `~/.even-terminal/even-hosts/`). It only changes which sessions are listed; resuming and history work as before.
+
 ## Approvals
 
 By default Even Terminal only lets Claude read and search without asking, so every file edit pops up an approval on your phone. Set **Approvals** on each host:
@@ -101,10 +107,11 @@ Nothing is installed on the other machine apart from the host's own config and s
 - **Tested on Fedora and macOS.** Ubuntu uses the same systemd setup as Fedora, but I haven't run it on a real Ubuntu machine. Windows and WSL aren't supported.
 - **Remote Macs start hosts at login, not at boot.** Someone has to be logged in on that Mac, which is also what gives Claude access to its keychain login.
 - **One Claude account per host.** You can't choose an account per session. Make another host for each account.
-- **The project folder is the default for new sessions.** Resumed sessions keep their own folder. Whether you can choose a different folder from the glasses depends on the Even App.
+- **One folder per host.** The Even App starts every new session in the host's project folder, so working on two projects from the glasses means two hosts.
+- **The session filter hooks into Even Terminal's internals.** A later Even Terminal could break it. If a filtered host stops listing sessions, turn the filter off on that host. Sessions started in a subfolder of the project aren't listed.
 - **Updating Node breaks hosts until you re-save them.** Each host's service records the full path to `node`. After switching Node versions with nvm, open **Edit…** on each host and save.
-- **Approvals only cover sessions started from the glasses.** A terminal attached with `even-terminal claude` follows Claude Code's own permission settings.
-- **Accounts are found from simple aliases only.** The app reads lines like `alias name="CLAUDE_CONFIG_DIR=… claude"`. Shell functions and other setups aren't detected, but any `~/.claude-*` folder still shows up in the list.
+- **Approvals and accounts only cover sessions started from the glasses.** A terminal attached with `even-terminal claude` uses your shell's Claude account and Claude Code's own permission settings. Put `CLAUDE_CONFIG_DIR=~/.claude-personal` in front to attach on another account.
+- **Accounts are found from aliases only.** The app reads aliases that run `claude` with `CLAUDE_CONFIG_DIR=…` (also with `command` or `env`). Shell functions aren't detected, but any `~/.claude-*` folder still shows up in the list. Only the account carries over, not other flags in the alias.
 - **Built against Even Terminal 0.20.1.** The QR link format and the default approval list come from that version. A later Even Terminal could change them.
 - **Status isn't instant.** Local hosts refresh every 5 seconds and remote machines every 30 seconds. Use **Refresh** to check sooner.
 - **Stop Managing doesn't stop anything.** It only hides a remote machine from the menu. Its hosts keep running there.
@@ -124,6 +131,7 @@ Nothing is installed on the other machine apart from the host's own config and s
 | Host settings and pairing tokens | `~/.even-terminal/<name>.json` and `<name>.json.token` (Even Terminal's own files) |
 | Login services on a Mac | `~/Library/LaunchAgents/io.github.rollinsjw.even-hosts.host.<name>.plist` |
 | Login services on Linux | `~/.config/systemd/user/even-hosts-<name>.service` |
+| Session filter | `~/.even-terminal/even-hosts/` |
 | Logs on a Mac | `~/.even-terminal/logs-launchd/<name>.log` (these include the pairing token, so keep the folder private) |
 
 You can still run `even-terminal --config ~/.even-terminal/<name>.json …` by hand. The app reads the same files.

@@ -35,6 +35,8 @@ struct Host: Identifiable {
     let configPath: String
     let settings: [String: Any]
     let profileDirectory: String?
+    /// Whether the session list is limited to the project folder (see `SessionFilter`).
+    let sessionFilter: Bool
     let status: AgentStatus
 
     var id: String { reference.value }
@@ -60,6 +62,7 @@ struct HostDraft {
     var port = 3456
     var networkMode = "tailscale"
     var approval = ApprovalLevel.edits
+    var sessionFilter = true
 }
 
 @MainActor
@@ -178,6 +181,7 @@ final class HostStore: ObservableObject {
                 configPath: path,
                 settings: settings,
                 profileDirectory: environment?["CLAUDE_CONFIG_DIR"],
+                sessionFilter: environment?[SessionFilter.folderVariable] != nil,
                 status: LaunchAgent.status(label)
             )
         }
@@ -400,6 +404,12 @@ final class HostStore: ObservableObject {
             if let profile = draft.profileDirectory {
                 payload["profile_dir"] = profile
             }
+            if draft.sessionFilter {
+                payload["session_filter"] = [
+                    "files": SessionFilter.files,
+                    "node_options": SessionFilter.nodeOptions(evenTerminalDirectory: home + "/.even-terminal"),
+                ]
+            }
             return RemoteAgent.call(alias, "save", payload, timeout: 60).map { _ in stem }
         }
     }
@@ -446,6 +456,11 @@ final class HostStore: ObservableObject {
             ]
             if let profile = draft.profileDirectory {
                 environment["CLAUDE_CONFIG_DIR"] = profile
+            }
+            if draft.sessionFilter {
+                try SessionFilter.installLocally()
+                environment["NODE_OPTIONS"] = SessionFilter.nodeOptions(evenTerminalDirectory: Paths.evenTerminalDirectory)
+                environment[SessionFilter.folderVariable] = draft.projectDirectory
             }
             let label = LaunchAgent.label(for: stem)
             let wasLoaded = LaunchAgent.status(label).isLoaded

@@ -110,6 +110,7 @@ struct MenuContent: View {
         Text("Folder: \(Paths.abbreviate(host.projectDirectory))")
         Text("Claude: \(store.profileLabel(host.profileDirectory, on: host.machine))")
         Text("Approvals: \(host.approval.title)")
+        Text(host.sessionFilter ? "Sessions: this folder only" : "Sessions: every folder")
         Text("Port \(host.port) · \(host.networkMode)")
         Divider()
         Button("Show Pairing QR Code") { show("qr", host.reference) }

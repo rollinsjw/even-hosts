@@ -51,6 +51,10 @@ struct HostFormView: View {
                         Text(level.title).tag(level)
                     }
                 }
+                Toggle(isOn: $draft.sessionFilter) {
+                    Text("Only list this folder's sessions")
+                    Text("Without this, the glasses list every session for this Claude account, from every folder.")
+                }
             }
             Section {
                 TextField("Port", value: $draft.port, format: .number.grouping(.never))
@@ -177,6 +181,7 @@ struct HostFormView: View {
             draft.networkMode = host.networkMode
             // A host that isn't a service yet still has Even Terminal's ask-for-everything default.
             draft.approval = host.status == .notInstalled && host.approval == .readOnly ? .edits : host.approval
+            draft.sessionFilter = host.status == .notInstalled || host.sessionFilter
         } else {
             draft.port = store.nextFreePort(on: machine)
         }
