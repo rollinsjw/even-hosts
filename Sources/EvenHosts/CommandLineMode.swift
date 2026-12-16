@@ -81,7 +81,7 @@ enum CommandLineMode {
                     print("profile\t\(profile.label)\t\(profile.configDirectory ?? "default")")
                 }
                 for host in hosts {
-                    print("\(host.stem)\tname=\(host.name)\tport=\(host.port)\tcwd=\(host.projectDirectory)\tclaude=\(host.profileDirectory ?? "default")\tapprovals=\(host.approval.rawValue)\t\(host.status.summary)")
+                    print("\(host.stem)\tname=\(host.name)\tport=\(host.port)\tcwd=\(host.projectDirectory)\tclaude=\(host.profileDirectory ?? "default")\tapprovals=\(host.approval.rawValue)\tcli=\(host.useInstalledClaude ? "installed" : "bundled")\t\(host.status.summary)")
                 }
                 return 0
             case .failure(let error):

@@ -64,6 +64,10 @@ alias claude-personal="CLAUDE_CONFIG_DIR=~/.claude-personal claude"
 
 the app finds them and lists them by alias name in **Claude account**. Make one host per account, like `work` on the default `~/.claude` and `personal` on `claude-personal`. Each one shows up in the Even App as its own host, with its own sessions and history.
 
+## Which Claude Code a host runs
+
+Out of the box, Even Terminal runs its own copy of Claude Code bundled with it, not the `claude` you install and update. That copy only changes when Even Terminal does, so the Even App can say Claude Code is out of date even right after you update it. New hosts turn on **Use installed Claude Code**, which runs the `claude` on that machine's PATH instead (Even Terminal's `claude.useSystemCli` setting). For an older host, open **Edit…**, turn it on and save.
+
 ## Which sessions a host lists
 
 Even Terminal lists every session for the host's Claude account, from every folder, including ones you started in a normal terminal. New hosts turn on **Only list this folder's sessions**, so the glasses show only that project's sessions (and its git worktrees). Turn it off on a host if you want the full list back.

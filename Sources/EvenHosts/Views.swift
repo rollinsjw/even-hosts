@@ -51,6 +51,10 @@ struct HostFormView: View {
                         Text(level.title).tag(level)
                     }
                 }
+                Toggle(isOn: $draft.useInstalledClaude) {
+                    Text("Use installed Claude Code")
+                    Text("Without this, Even Terminal runs its own bundled copy, which only updates with Even Terminal.")
+                }
                 Toggle(isOn: $draft.sessionFilter) {
                     Text("Only list this folder's sessions")
                     Text("Without this, the glasses list every session for this Claude account, from every folder.")
@@ -182,6 +186,7 @@ struct HostFormView: View {
             // A host that isn't a service yet still has Even Terminal's ask-for-everything default.
             draft.approval = host.status == .notInstalled && host.approval == .readOnly ? .edits : host.approval
             draft.sessionFilter = host.status == .notInstalled || host.sessionFilter
+            draft.useInstalledClaude = host.status == .notInstalled || host.useInstalledClaude
         } else {
             draft.port = store.nextFreePort(on: machine)
         }

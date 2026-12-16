@@ -47,6 +47,9 @@ struct Host: Identifiable {
     var port: Int { (settings["port"] as? Int) ?? 3456 }
     var networkMode: String { ((settings["network"] as? [String: Any])?["mode"] as? String) ?? "loopback" }
     var approval: ApprovalLevel { ApprovalLevel.detect(settings) }
+    /// Whether Even Terminal runs the `claude` on the host's PATH instead of the copy bundled with
+    /// its Claude Agent SDK, which only changes when Even Terminal itself is updated.
+    var useInstalledClaude: Bool { ((settings["claude"] as? [String: Any])?["useSystemCli"] as? Bool) ?? false }
     var tokenPath: String {
         stem == "config"
             ? (configPath as NSString).deletingLastPathComponent + "/token"
@@ -63,6 +66,7 @@ struct HostDraft {
     var networkMode = "tailscale"
     var approval = ApprovalLevel.edits
     var sessionFilter = true
+    var useInstalledClaude = true
 }
 
 @MainActor
@@ -392,6 +396,9 @@ final class HostStore: ObservableObject {
             settings["network"] = ["mode": draft.networkMode]
         }
         draft.approval.apply(to: &settings)
+        var claude = (settings["claude"] as? [String: Any]) ?? [:]
+        claude["useSystemCli"] = draft.useInstalledClaude ? true : nil
+        settings["claude"] = claude.isEmpty ? nil : claude
         return settings
     }
 

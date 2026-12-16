@@ -111,6 +111,7 @@ struct MenuContent: View {
         Text("Claude: \(store.profileLabel(host.profileDirectory, on: host.machine))")
         Text("Approvals: \(host.approval.title)")
         Text(host.sessionFilter ? "Sessions: this folder only" : "Sessions: every folder")
+        Text(host.useInstalledClaude ? "Claude Code: installed" : "Claude Code: bundled with Even Terminal")
         Text("Port \(host.port) · \(host.networkMode)")
         Divider()
         Button("Show Pairing QR Code") { show("qr", host.reference) }
